@@ -19,6 +19,8 @@ from pathlib import Path
 HERE = Path(__file__).parent
 KIB = 1024
 COUNT, RATE_HZ, REPEATS = 100, 30, 3
+# The first name is for Fast DDS 2 (Jazzy) and the second for Fast DDS 3 (Kilted).
+PROFILE_VARIABLES = ("FASTRTPS_DEFAULT_PROFILES_FILE", "FASTDDS_DEFAULT_PROFILES_FILE")
 TRACE_COUNT = 5819  # images in the four tracking sequences
 TRACE_SIZE = 640 * 480 * 3
 TRACE_RUNS = [("default", 1), ("shm_1024k", 1), ("default", 2), ("default", 3)]
@@ -54,17 +56,17 @@ def environment(config: str) -> dict[str, str]:
     env = dict(os.environ, RMW_IMPLEMENTATION="rmw_fastrtps_cpp", ROS_DOMAIN_ID="77")
     # LOCALHOST makes rmw_fastrtps add shared memory again, even with a UDP only profile.
     env["ROS_AUTOMATIC_DISCOVERY_RANGE"] = "SUBNET"
-    for name in ("FASTRTPS_DEFAULT_PROFILES_FILE", "FASTDDS_BUILTIN_TRANSPORTS"):
+    for name in (*PROFILE_VARIABLES, "FASTDDS_BUILTIN_TRANSPORTS"):
         env.pop(name, None)
     if config == "udp_only":
-        env["FASTRTPS_DEFAULT_PROFILES_FILE"] = str(HERE / "profiles" / "udp_only.xml")
+        env.update(dict.fromkeys(PROFILE_VARIABLES, str(HERE / "profiles" / "udp_only.xml")))
     elif config == "large_data":
         env["FASTDDS_BUILTIN_TRANSPORTS"] = "LARGE_DATA"
     elif config.startswith("shm_"):
         kib = int(config.removeprefix("shm_").removesuffix("k"))
         path = HERE / "profiles" / f"{config}.xml"
         path.write_text(SHM_PROFILE.format(size=kib * KIB), encoding="utf-8")
-        env["FASTRTPS_DEFAULT_PROFILES_FILE"] = str(path)
+        env.update(dict.fromkeys(PROFILE_VARIABLES, str(path)))
     elif config != "default":
         raise ValueError(config)
     return env

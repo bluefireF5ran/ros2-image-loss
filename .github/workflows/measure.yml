@@ -1,0 +1,23 @@
+name: second computer
+on:
+  workflow_dispatch:
+  push:
+    branches: [measure]
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [jazzy, kilted]
+    container: ros:${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: dpkg -l | grep -E "ros-.*-(fastrtps|fastdds|rmw-fastrtps-cpp) "; nproc; df -h /dev/shm
+      - run: . /opt/ros/${{ matrix.distro }}/setup.sh && python3 second_computer.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.distro }}
+          path: results/second_computer_*.csv
