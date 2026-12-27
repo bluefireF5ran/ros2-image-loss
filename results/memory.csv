@@ -1,0 +1,9 @@
+config,nodes,shared_memory_mib
+default,1,0.6
+default,20,12.7
+shm_1024k,1,1.2
+shm_1024k,20,23.2
+shm_4096k,1,4.3
+shm_4096k,20,86.0
+shm_65536k,1,67.1
+shm_65536k,20,1342.3
