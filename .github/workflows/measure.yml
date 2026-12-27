@@ -1,8 +1,6 @@
 name: second computer
 on:
   workflow_dispatch:
-  push:
-    branches: [measure]
 permissions:
   contents: read
 jobs:

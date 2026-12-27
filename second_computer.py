@@ -10,7 +10,9 @@ import random
 
 from run import HERE, KIB, measure
 
-CONFIGS = ["default", "large_data", "udp_only", "shm_1024k"]
+CONFIGS = ["default", "large_data", "shm_1024k"]
+if os.environ["ROS_DISTRO"] == "jazzy":
+    CONFIGS.append("udp_only")  # that profile is written for Fast DDS 2 and does not load in Fast DDS 3
 SIZES_KIB = [384, 512, 900]
 REPEATS = 5
 

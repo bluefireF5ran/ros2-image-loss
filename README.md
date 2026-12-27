@@ -1,5 +1,7 @@
 # Why does my ROS 2 camera lose images?
 
+[![tests](https://github.com/bluefireF5ran/ros2-image-loss/actions/workflows/tests.yml/badge.svg)](https://github.com/bluefireF5ran/ros2-image-loss/actions/workflows/tests.yml)
+
 With ROS 2 Jazzy and its default middleware (Fast DDS), two nodes on the same computer can lose
 images without any visible warning. A 640x480 colour camera is enough to see it.
 
@@ -13,6 +15,8 @@ FASTRTPS_DEFAULT_PROFILES_FILE=profiles/shm_1024k.xml ros2 run your_package your
 |---|---|---|
 | Default, 512 KiB segment (three runs) | 4820, 4403, 3967 of 5819 | 17 %, 24 %, 32 % |
 | 1 MiB segment (one run) | 5819 of 5819 | 0 % |
+
+In ROS 2 Kilted the variable is called `FASTDDS_DEFAULT_PROFILES_FILE`.
 
 ## Is my camera affected?
 
@@ -80,6 +84,25 @@ I have not found the reason for 512 KiB written anywhere. The
 [source code](https://github.com/eProsima/Fast-DDS/blob/2.14.x/src/cpp/rtps/transport/shared_mem/SharedMemTransport.cpp)
 has a pending note to calculate it from the UDP buffers.
 
+## Does it happen on another computer? And in Kilted?
+
+Yes, with the default settings. I repeated a short version on GitHub's computers (Ubuntu 24.04, 4
+processors, no WSL). Each cell has the images lost in five runs of 100:
+
+| Image | Configuration | Jazzy, Fast DDS 2.14.8 | Kilted, Fast DDS 3.2.6 |
+|---|---|---|---|
+| 384 KiB | all of them | 0 in every run | 0 in every run |
+| 512 KiB | default | 33, 65, 84, 86, 86 | 1, 70, 74, 87, 89 |
+| 900 KiB | default | 42, 54, 70, 70, 75 | 6, 20, 48, 64, 66 |
+| 512 KiB | `LARGE_DATA` | 47, 71, 75, 79, 87 | **0 in every run** |
+| 900 KiB | `LARGE_DATA` | 21, 21, 54, 76, 76 | **0 in every run** |
+| 512 and 900 KiB | 1 MiB segment | **0 in every run** | **0 in every run** |
+
+Losses start at the same size as on my computer, but there are more of them. In Kilted
+`LARGE_DATA` solves the problem, because
+[Fast DDS 3.2 gave it a segment of 8500 KiB](https://github.com/eProsima/Fast-DDS/pull/5725). The
+default segment is still 512 KiB. That change is not in 2.14, the version of Jazzy.
+
 ## Other ways to avoid it
 
 | Option | Loss at 640x480 | Median latency | Note |
@@ -88,10 +111,7 @@ has a pending note to calculate it from the UDP buffers.
 | Default, reliable | 0 % | 12.6 ms | images are sent again, so they arrive late |
 | UDP only | 0 % | 2.2 ms | `profiles/udp_only.xml` |
 | 64 MiB segment, best effort | 0 % | 1.9 ms | |
-| `LARGE_DATA` mode | 12 to 22 % | 2.0 ms | same 512 KiB segment in this version |
-
-`LARGE_DATA` got a segment of 8500 KiB in [Fast DDS 3.2](https://github.com/eProsima/Fast-DDS/pull/5725),
-the version of ROS 2 Kilted. That change is not in 2.14, the version of Jazzy. I have not measured Kilted.
+| `LARGE_DATA` mode | 12 to 22 % | 2.0 ms | solves it in Kilted, not in Jazzy |
 
 Fast DDS does detect the problem and logs "Buffer is being invalidated, segment_size may be
 insufficient". It is a warning, and by default only errors are shown.
@@ -115,7 +135,8 @@ not measured one.
 
 ## Limits
 
-- One computer: Fast DDS 2.14.7 and `rmw_fastrtps_cpp` 8.4.4 in WSL2, not a robot. Python nodes.
+- Two kinds of computer, no robot: mine (WSL2, Fast DDS 2.14.7, `rmw_fastrtps_cpp` 8.4.4) and
+  GitHub's virtual machines. Python nodes.
 - One publisher, one subscriber, 30 images per second. Several cameras or readers may need more
   than the minimum segment.
 - Other programs were running during the sweeps and the long runs. The table of nodes was measured
@@ -134,6 +155,8 @@ python run.py reliable       # about 3 minutes
 python run.py trace          # about 14 minutes
 python load.py               # about 4 minutes
 python memory_cost.py        # about 1 minute
+python second_computer.py    # about 5 minutes, also in Kilted
+python -m pytest tests       # about 20 seconds
 ```
 
 Then, with matplotlib installed, `python plot.py` draws the figure. `run.py` removes the Fast DDS
